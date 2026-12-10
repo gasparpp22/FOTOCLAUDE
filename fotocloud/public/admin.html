@@ -1,0 +1,53 @@
+<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FotoCloud Administração</title><link rel="stylesheet" href="style.css"></head><body><main>
+<h1>Administração</h1>
+<section id="login" class="card"><form id="f"><input type="password" id="pw" placeholder="Palavra-passe" required><button>Entrar</button></form></section>
+<section id="app" hidden><form id="new" class="card"><input type="text" id="ev" placeholder="Nome do evento (ex.: Casamento Ana e Rui)" required><button>Criar evento</button></form><div id="list"></div></section>
+<p id="msg" role="status" style="position:sticky;bottom:0;background:var(--bg);padding:8px 0"></p></main>
+<script src="lib/face-api.js"></script><script src="common.js"></script><script>
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+let busy = false;
+onbeforeunload = e => { if (busy) e.preventDefault(); };
+async function refresh() {
+  const events = await api('/api/admin/events');
+  $('#login').hidden = true; $('#app').hidden = false;
+  $('#list').replaceChildren(...events.map(ev => el('div', { className: 'card' },
+    el('h2', { textContent: ev.name }),
+    el('div', {}, 'Código: ', el('span', { className: 'code', textContent: ev.code })),
+    el('p', { textContent: `${ev.photos.length} foto(s)` }),
+    el('label', { className: 'btn' }, 'Carregar fotos',
+      el('input', { type: 'file', multiple: true, accept: 'image/jpeg,image/png', hidden: true, onchange: e => send(ev.id, [...e.target.files]) })),
+    el('button', { className: 'sec', textContent: 'Apagar evento', onclick: () => remove(`/api/admin/events/${ev.id}`, 'Apagar o evento e todas as fotos?') }),
+    el('div', { className: 'grid' }, ...ev.photos.map(p => el('figure', {},
+      el('img', { src: `/api/photos/${p.id}`, loading: 'lazy', alt: '' }),
+      el('figcaption', {}, `${p.faces} rosto(s)`, el('button', { className: 'sec', textContent: 'Apagar', onclick: () => remove(`/api/admin/photos/${p.id}`, 'Apagar esta foto?') }))))))));
+}
+async function remove(url, question) {
+  if (!confirm(question)) return;
+  try { await api(url, null, 'DELETE'); await refresh(); } catch (x) { say(x.message); }
+}
+async function send(id, files) {
+  if (busy) return say('Aguarde o fim do carregamento atual.');
+  busy = true; let failed = [];
+  for (const [i, file] of files.entries()) {
+    say(`A processar ${i + 1} de ${files.length}…`);
+    try {
+      const fd = new FormData();
+      fd.append('faces', JSON.stringify((await findFaces(file)).map(f => f.face)));
+      fd.append('photo', file);
+      await api(`/api/admin/events/${id}/photos`, fd);
+    } catch { failed.push(file.name); }
+  }
+  busy = false; await refresh();
+  say(failed.length ? `Falharam: ${failed.join(', ')}` : 'Fotos carregadas.');
+}
+$('#f').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('/api/admin/login', { password: $('#pw').value }); say(''); await refresh(); } catch (x) { say(x.message); }
+};
+$('#new').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('/api/admin/events', { name: $('#ev').value }); $('#ev').value = ''; await refresh(); } catch (x) { say(x.message); }
+};
+refresh().catch(() => {});
+</script></body></html>

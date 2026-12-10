@@ -1,0 +1,17 @@
+{
+  "name": "fotocloud",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vladmandic/face-api": "^1.7.15",
+    "express": "^4.22.3",
+    "multer": "^2.5.0"
+  }
+}

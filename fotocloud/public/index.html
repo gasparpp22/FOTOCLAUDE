@@ -1,0 +1,36 @@
+<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FotoCloud</title><link rel="stylesheet" href="style.css"></head><body><main>
+<h1>FotoCloud</h1>
+<section id="login" class="card"><p>Escreva o código que recebeu.</p>
+<form id="f"><input type="text" id="code" placeholder="Código" autocapitalize="characters" autocomplete="off" required><button>Entrar</button></form></section>
+<section id="app" class="card" hidden><h2 id="name"></h2>
+<p>Tire uma selfie, de frente e com boa luz, para encontrar as suas fotos. A selfie não é enviada: só os números que descrevem o rosto, usados na pesquisa e não guardados.</p>
+<label><input type="checkbox" id="ok"> Autorizo o reconhecimento do meu rosto e declaro que a foto é minha.</label><br><br>
+<label class="btn">Tirar ou escolher selfie<input type="file" id="selfie" accept="image/*" capture="user" hidden disabled></label>
+<div id="grid" class="grid"></div></section>
+<p id="msg" role="status"></p></main>
+<script src="lib/face-api.js"></script><script src="common.js"></script><script>
+async function enter() {
+  $('#name').textContent = (await api('/api/event')).name;
+  $('#login').hidden = true; $('#app').hidden = false; loadModels();
+}
+$('#f').onsubmit = async e => {
+  e.preventDefault(); say('');
+  try { await api('/api/enter', { code: $('#code').value }); await enter(); } catch (x) { say(x.message); }
+};
+$('#ok').onchange = e => $('#selfie').disabled = !e.target.checked;
+$('.btn').onclick = () => { if (!$('#ok').checked) say('Primeiro marque a caixa de autorização.'); };
+$('#selfie').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  $('#grid').innerHTML = ''; say('A procurar…');
+  try {
+    const faces = await findFaces(file);
+    if (!faces.length) return say('Não encontrei um rosto. Tente outra selfie.');
+    const ids = await api('/api/search', { face: faces.sort((a, b) => b.area - a.area)[0].face });
+    say(ids.length ? `${ids.length} foto(s) encontrada(s)` : 'Ainda não há fotos suas.');
+    for (const id of ids) $('#grid').insertAdjacentHTML('beforeend',
+      `<figure><img src="/api/photos/${id}" alt="Foto sua"><figcaption><a href="/api/photos/${id}" download="foto-${id.slice(0, 8)}.jpg">Descarregar</a></figcaption></figure>`);
+  } catch (x) { say(x.message); } finally { e.target.value = ''; }
+};
+enter().catch(() => {});
+</script></body></html>
